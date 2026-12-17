@@ -238,7 +238,8 @@ md("""
 code("spark.stop()")
 
 nb["cells"] = cells
-nb["metadata"]["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+nb["metadata"]["kernelspec"] = {"name": "prix-medicaments", "display_name": "Python (prix-medicaments)",
+                              "language": "python"}
 out = ROOT / "notebooks" / "projet_prix_medicaments.ipynb"
 nbf.write(nb, out)
 print("Notebook écrit :", out)

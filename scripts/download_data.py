@@ -49,7 +49,7 @@ def download_from_ckan() -> bool:
             print("[collecte] Le contenu reçu n'est pas un fichier xlsx valide.")
             return False
         config.RAW_XLSX.write_bytes(f.content)
-        print(f"[collecte] OK : {config.RAW_XLSX} ({len(f.content)/1024:.0f} Ko)")
+        print(f"[collecte] OK : {config.RAW_XLSX.relative_to(config.ROOT)} ({len(f.content)/1024:.0f} Ko)")
         return True
     except Exception as exc:  # réseau, JSON, HTTP...
         print(f"[collecte] Échec du téléchargement CKAN : {exc}")
@@ -63,7 +63,7 @@ def use_local_fallback() -> None:
         sys.exit(f"[collecte] ERREUR : ni l'API ni le fichier local ({src}) ne sont disponibles.\n"
                  f"Téléchargez le fichier depuis {config.DATASET_PAGE}")
     shutil.copyfile(src, config.RAW_XLSX)
-    print(f"[collecte] Fichier local copié : {src} -> {config.RAW_XLSX}")
+    print(f"[collecte] Fichier local copié : {src.name} -> {config.RAW_XLSX.relative_to(config.ROOT)}")
 
 
 def convert_to_csv() -> pd.DataFrame:
@@ -71,7 +71,7 @@ def convert_to_csv() -> pd.DataFrame:
     df = pd.read_excel(config.RAW_XLSX, sheet_name=0, engine="openpyxl", dtype={"CODE": "Int64"})
     df.columns = [c.strip() for c in df.columns]
     df.to_csv(config.RAW_CSV, sep=config.CSV_SEP, index=False, encoding="utf-8")
-    print(f"[collecte] CSV écrit : {config.RAW_CSV}")
+    print(f"[collecte] CSV écrit : {config.RAW_CSV.relative_to(config.ROOT)}")
     return df
 
 

@@ -1,11 +1,34 @@
+<div class="page-garde" markdown="1">
+
+<p class="garde-module">Module : Processus décisionnel Big Data</p>
+
 # Prédiction du prix public de vente des médicaments au Maroc
 
-**Mini-projet : Processus décisionnel Big Data (5e année IA & Data)**
+<p class="garde-sous-titre">Streaming, Spark SQL et Spark MLlib au service de la décision publique</p>
 
-Données : « Référentiel des médicaments » (CNOPS 2014), portail national des données ouvertes :
-<https://data.gov.ma/data/fr/dataset/referentiel-des-medicaments>
+<p class="garde-bloc"><strong>Réalisé par :</strong> Omar Bourezgui et Wassim Rhazzal<br>
+<strong>Encadré par :</strong> Pr. Ghizlane Bouahouat</p>
 
----
+<p class="garde-bloc">5e année IA &amp; Data · Année universitaire 2026-2027<br>
+Date de soutenance : 18/12/2026</p>
+
+<p class="garde-source">Données : « Référentiel des médicaments » (CNOPS 2014), portail national des données ouvertes<br>
+<a href="https://data.gov.ma/data/fr/dataset/referentiel-des-medicaments">https://data.gov.ma/data/fr/dataset/referentiel-des-medicaments</a></p>
+
+</div>
+
+## Table des matières
+
+1. Problématique et intérêt décisionnel
+2. Données
+3. Architecture
+4. Choix techniques
+5. Résultats
+6. Interprétation pour la décision
+7. Exécution sur Databricks (bonus)
+8. Limites
+9. Perspectives
+10. Annexe : reproduire les résultats
 
 ## 1. Problématique et intérêt décisionnel
 
@@ -215,7 +238,62 @@ un produit dont le PPV est au moins 3 fois supérieur au prix attendu, avec un s
    chères. Les produits hospitaliers (PPV = 0), surtout des injectables et gélules d'oncologie très coûteux,
    échappent au circuit officinal et devraient faire l'objet d'un suivi à part.
 
-## 7. Limites
+## 7. Exécution sur Databricks (bonus)
+
+<!-- DATABRICKS:DEBUT -->
+Le notebook `databricks/prix_medicaments_databricks.py` a été **exécuté de bout en bout sur Databricks Free Edition**
+(calcul serverless, aucun cluster), le 17/12/2026. Le déploiement est entièrement scripté avec la CLI Databricks
+(`databricks/deploy_databricks.py`).
+
+### Étapes
+1. Authentification de la CLI (`databricks auth login`, OAuth dans le navigateur ; aucun jeton dans le projet).
+2. Création du schéma `workspace.prix_medicaments` et du Volume Unity Catalog `donnees`, puis envoi de
+   `medicaments.csv` (`databricks fs cp`).
+3. Import du notebook (`databricks workspace import`) avec l'**environnement serverless 4** (Spark 4, MLlib via Spark Connect).
+4. Exécution en tâche notebook serverless (`databricks jobs submit`), puis récupération du résumé renvoyé par
+   `dbutils.notebook.exit` (`databricks jobs get-run-output`).
+
+### Tables Delta créées
+`bronze_medicaments`, `gold_economie_generique`, `gold_model_metrics`, `gold_predictions_test`, `gold_prix_par_forme`, `gold_produits_hospitaliers`, `gold_remboursement_par_forme`, `silver_medicaments`, `silver_medicaments_all`, `stream_agg_pg_forme`
+
+| Contrôle | Databricks | Local |
+|---|---|---|
+| Lignes bronze (Auto Loader, 30 lots, `availableNow`) | 5917 | 5917 |
+| Produits silver (PPV > 0) | 5057 | 5057 |
+| Produits hospitaliers (PPV = 0) | 208 | 208 |
+
+Le prétraitement Spark SQL donne **exactement les mêmes volumes** qu'en local.
+
+### Résultats MLlib : Databricks comparé au local
+
+| Modèle | R² log Dbx | R² log local | RMSE log Dbx | RMSE log local | MAE Dbx (DH) | MAE local (DH) | MAPE méd. Dbx | MAPE méd. local |
+|---|---|---|---|---|---|---|---|---|
+| LinearRegression | 0,571 | 0,615 | 0,859 | 0,771 | 263 | 160 | 44,3 % | 43,0 % |
+| RandomForest | 0,599 | 0,609 | 0,830 | 0,777 | 256 | 161 | 45,5 % | 43,0 % |
+| GBT | 0,675 | 0,675 | 0,747 | 0,709 | 239 | 153 | 35,7 % | 36,2 % |
+| GBT (CV 3 folds) | 0,675 | 0,656 | 0,747 | 0,729 | 239 | 157 | 35,7 % | 39,9 % |
+
+Paramètres retenus par la validation croisée sur Databricks : {'maxDepth': 6, 'stepSize': 0.1, 'maxIter': 150}, soit la configuration par
+défaut, d'où des métriques identiques à celles du GBT par défaut. Sur ce jeu de test, 43 produits
+dépassent les seuils d'anomalie (≥ 3 × le prix attendu et ≥ 100 DH de surcoût).
+
+**Écarts.** Le classement des modèles est le même (GBT devant LR et RF) et les R² en échelle log sont proches. Les écarts
+viennent du découpage aléatoire : `randomSplit(seed=42)` dépend du partitionnement des données, qui diffère entre Spark
+local et le serverless. Le jeu de test Databricks n'est donc pas le même : il contient des produits plus chers, ce qui
+explique une MAE en dirhams plus élevée pour une erreur relative médiane comparable. Pour la même raison, la validation
+croisée retient ici une profondeur de 6, contre 4 en local.
+
+### Limites rencontrées (serverless)
+- **MLlib refusé dans l'environnement serverless par défaut** : `SQLTransformer ... is not whitelisted` (Py4J).
+  La correction n'a pas consisté à abandonner Spark ML, mais à passer à l'**environnement serverless 4** (déclaré dans les
+  métadonnées du notebook), où `pyspark.ml` fonctionne via Spark Connect.
+- **Validation croisée** : en serverless, MLlib met des DataFrames en cache et exige la variable
+  `SPARKML_TEMP_DFS_PATH`, qui doit pointer vers un Volume (`/Volumes/.../sparkml_tmp`).
+- **Streaming** : seul `trigger(availableNow=True)` est utilisé, et les checkpoints sont stockés dans le Volume.
+- **Types** : les agrégats SQL renvoient des `Decimal`, qu'il faut convertir en `float` avant la sérialisation JSON.
+<!-- DATABRICKS:FIN -->
+
+## 8. Limites
 
 - **Données de 2014** : les prix ont été révisés depuis et de nouveaux génériques sont arrivés. Les résultats
   illustrent la méthode ; ce n'est pas un état actuel du marché.
@@ -233,7 +311,7 @@ un produit dont le PPV est au moins 3 fois supérieur au prix attendu, avec un s
   apparaître dans le train et dans le test sous deux conditionnements différents. C'est réaliste (nouvelle
   présentation d'un produit existant), mais un peu optimiste pour un produit entièrement nouveau.
 
-## 8. Perspectives
+## 9. Perspectives
 
 - Utiliser un **encodage cible de la DCI**, calculé à l'intérieur de chaque fold, et regrouper les DCI par classe
   ATC pour mieux traiter les molécules rares.
@@ -245,7 +323,7 @@ un produit dont le PPV est au moins 3 fois supérieur au prix attendu, avec un s
 - Déployer sur **Databricks**, avec des jobs planifiés, des tables Delta versionnées (*time travel*) et MLflow
   pour suivre les modèles.
 
-## Annexe : reproduire les résultats
+## 10. Annexe : reproduire les résultats
 
 ```powershell
 .\run_all.bat

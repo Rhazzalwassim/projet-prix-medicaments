@@ -1,0 +1,60 @@
+{
+ "bronze_lignes": 5917,
+ "silver_produits": 5057,
+ "hospitaliers": 208,
+ "tables_delta": [
+  "bronze_medicaments",
+  "gold_economie_generique",
+  "gold_model_metrics",
+  "gold_predictions_test",
+  "gold_prix_par_forme",
+  "gold_produits_hospitaliers",
+  "gold_remboursement_par_forme",
+  "silver_medicaments",
+  "silver_medicaments_all",
+  "stream_agg_pg_forme"
+ ],
+ "anomalies_test": 43,
+ "metriques": [
+  {
+   "modele": "LinearRegression",
+   "rmse_log": 0.8588,
+   "mae_log": 0.6078,
+   "r2_log": 0.5706,
+   "mae_dh": 262.9,
+   "mape_mediane_pct": 44.3,
+   "part_erreur_moins_20pct": 24.2
+  },
+  {
+   "modele": "RandomForest",
+   "rmse_log": 0.8301,
+   "mae_log": 0.6106,
+   "r2_log": 0.5988,
+   "mae_dh": 256.3,
+   "mape_mediane_pct": 45.5,
+   "part_erreur_moins_20pct": 23.7
+  },
+  {
+   "modele": "GBT",
+   "rmse_log": 0.7471,
+   "mae_log": 0.5098,
+   "r2_log": 0.6751,
+   "mae_dh": 239.4,
+   "mape_mediane_pct": 35.7,
+   "part_erreur_moins_20pct": 29.9
+  },
+  {
+   "modele": "GBT (CV 3 folds)",
+   "rmse_log": 0.7471,
+   "mae_log": 0.5098,
+   "r2_log": 0.6751,
+   "mae_dh": 239.4,
+   "mape_mediane_pct": 35.7,
+   "part_erreur_moins_20pct": 29.9,
+   "params": "{'maxDepth': 6, 'stepSize': 0.1, 'maxIter': 150}"
+  }
+ ],
+ "run_id": 174503522650288,
+ "duree_suivi_s": 665,
+ "environnement_serverless": "4"
+}

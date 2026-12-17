@@ -189,7 +189,7 @@ def run(spark) -> list:
 
     # --- 3) Sauvegardes -----------------------------------------------------------------
     best_model.write().overwrite().save(config.spark_path(config.BEST_MODEL))
-    print(f"[ml] PipelineModel sauvegardé : {config.BEST_MODEL}")
+    print(f"[ml] PipelineModel sauvegardé : {config.BEST_MODEL.relative_to(config.ROOT)}")
 
     for r in results:
         r["retenu"] = r["modele"] == final_name

@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
     STATE["spark"] = spark
     if config.BEST_MODEL.exists():
         STATE["model"] = PipelineModel.load(config.spark_path(config.BEST_MODEL))
-        print("[api] Modèle chargé :", config.BEST_MODEL)
+        print("[api] Modèle chargé :", config.BEST_MODEL.relative_to(config.ROOT))
     else:
         STATE["model"] = None
         print("[api] ATTENTION : aucun modèle, lancez src/train_model.py")

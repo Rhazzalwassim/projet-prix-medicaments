@@ -1,6 +1,8 @@
 # Prédiction du prix public de vente (PPV) des médicaments au Maroc
 
-Mini-projet du module **Processus décisionnel Big Data** (5e année IA & Data).
+Mini-projet du module **Processus décisionnel Big Data** (5e année IA & Data, 2026-2027).
+
+**Réalisé par :** Omar Bourezgui et Wassim Rhazzal · **Encadré par :** Pr. Ghizlane Bouahouat · Soutenance : 18/12/2026
 
 - **Données** : « Référentiel des médicaments » (CNOPS 2014), sur data.gov.ma :
   <https://data.gov.ma/data/fr/dataset/referentiel-des-medicaments>

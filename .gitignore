@@ -8,3 +8,6 @@ data/stream_status.json
 spark-warehouse/
 metastore_db/
 derby.log
+
+# Fichier intermediaire du rapport PDF
+rapport/rapport.html

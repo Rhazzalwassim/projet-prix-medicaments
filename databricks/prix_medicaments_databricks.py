@@ -189,13 +189,15 @@ display(spark.sql("SELECT * FROM stream_agg_pg_forme ORDER BY nb_produits DESC L
 # MAGIC   CASE WHEN coalesce(d.n, 0) >= 5  THEN f.dci_premiere ELSE 'AUTRE' END AS dci_principale,
 # MAGIC   CASE WHEN coalesce(u.n, 0) >= 10 THEN f.unite_brute ELSE 'AUTRE' END AS unite_principale,
 # MAGIC   CASE WHEN coalesce(c.n, 0) >= 10 THEN f.conditionnement_brut ELSE 'AUTRE' END AS conditionnement,
+# MAGIC   CASE WHEN coalesce(fo.n, 0) >= 10 THEN f.FORME ELSE f.forme_groupe END AS forme_detail,
 # MAGIC   CASE WHEN PPV < 20 THEN '01. < 20 DH' WHEN PPV < 50 THEN '02. 20-50 DH' WHEN PPV < 100 THEN '03. 50-100 DH'
 # MAGIC        WHEN PPV < 200 THEN '04. 100-200 DH' WHEN PPV < 500 THEN '05. 200-500 DH'
 # MAGIC        WHEN PPV < 1000 THEN '06. 500-1000 DH' WHEN PPV < 5000 THEN '07. 1000-5000 DH' ELSE '08. > 5000 DH' END AS tranche_prix
 # MAGIC FROM features f
 # MAGIC LEFT JOIN (SELECT dci_premiere, COUNT(*) n FROM features WHERE PPV > 0 GROUP BY 1) d USING (dci_premiere)
 # MAGIC LEFT JOIN (SELECT unite_brute, COUNT(*) n FROM features WHERE PPV > 0 GROUP BY 1) u USING (unite_brute)
-# MAGIC LEFT JOIN (SELECT conditionnement_brut, COUNT(*) n FROM features WHERE PPV > 0 GROUP BY 1) c USING (conditionnement_brut);
+# MAGIC LEFT JOIN (SELECT conditionnement_brut, COUNT(*) n FROM features WHERE PPV > 0 GROUP BY 1) c USING (conditionnement_brut)
+# MAGIC LEFT JOIN (SELECT FORME, COUNT(*) n FROM features WHERE PPV > 0 GROUP BY 1) fo USING (FORME);
 # MAGIC
 # MAGIC CREATE OR REPLACE TABLE silver_medicaments AS SELECT * FROM silver_medicaments_all WHERE PPV > 0;
 # MAGIC SELECT COUNT(*) AS produits_silver FROM silver_medicaments;
@@ -255,11 +257,17 @@ from pyspark.ml.regression import LinearRegression, RandomForestRegressor, GBTRe
 from pyspark.ml.evaluation import RegressionEvaluator
 from pyspark.ml.tuning import CrossValidator, ParamGridBuilder
 
-CAT = ["forme_groupe", "conditionnement", "unite_principale", "dci_principale"]
+# Serverless : MLlib passe par Spark Connect (environnement 4). Le cache des DataFrames utilisé par
+# CrossValidator doit être écrit dans un Volume Unity Catalog.
+os.environ["SPARKML_TEMP_DFS_PATH"] = f"{BASE}/sparkml_tmp"
+
+CAT = ["forme_groupe", "forme_detail", "conditionnement", "unite_principale", "dci_principale"]
 FE = SQLTransformer(statement="""
 SELECT *, log1p(coalesce(dosage_mg, 0)) f_log_dosage_mg, log1p(coalesce(dosage_principal, 0)) f_log_dosage_brut,
   log1p(coalesce(nb_unites, 1)) f_log_nb_unites, log1p(coalesce(volume_ml, 0)) f_log_volume_ml,
   log1p(coalesce(masse_g, 0)) f_log_masse_g,
+  log1p(coalesce(dosage_mg, 0) * coalesce(nb_unites, 1)) f_log_dosage_total_mg,
+  log1p(coalesce(volume_ml, 0) * coalesce(nb_unites, 1)) f_log_volume_total_ml,
   CASE WHEN dosage_mg IS NULL THEN 1.0 ELSE 0.0 END f_dosage_manquant,
   CASE WHEN nb_unites IS NULL THEN 1.0 ELSE 0.0 END f_nb_unites_manquant,
   CASE WHEN volume_ml IS NULL THEN 1.0 ELSE 0.0 END f_volume_manquant,
@@ -267,6 +275,7 @@ SELECT *, log1p(coalesce(dosage_mg, 0)) f_log_dosage_mg, log1p(coalesce(dosage_p
   CAST(taux_remboursement AS DOUBLE) / 100 f_taux_remboursement
 FROM __THIS__""")
 NUM = ["f_log_dosage_mg", "f_log_dosage_brut", "f_log_nb_unites", "f_log_volume_ml", "f_log_masse_g",
+       "f_log_dosage_total_mg", "f_log_volume_total_ml",
        "f_dosage_manquant", "f_nb_unites_manquant", "f_volume_manquant", "f_nb_dci", "f_is_generique",
        "f_taux_remboursement"]
 
@@ -283,29 +292,50 @@ ev = RegressionEvaluator(labelCol="label")
 modeles = {
     "LinearRegression": Pipeline(stages=stages() + [StandardScaler(inputCol="features", outputCol="fs"),
                                                     LinearRegression(featuresCol="fs", labelCol="label", regParam=0.01)]),
-    "RandomForest": Pipeline(stages=stages() + [RandomForestRegressor(labelCol="label", numTrees=200, maxDepth=12, seed=42)]),
-    "GBT": Pipeline(stages=stages() + [GBTRegressor(labelCol="label", maxIter=150, maxDepth=6, seed=42)]),
+    "RandomForest": Pipeline(stages=stages() + [RandomForestRegressor(labelCol="label", numTrees=100, maxDepth=12,
+                                                                             minInstancesPerNode=2, seed=42)]),
+    "GBT": Pipeline(stages=stages() + [GBTRegressor(labelCol="label", maxIter=150, maxDepth=6, stepSize=0.1,
+                                                            subsamplingRate=0.8, seed=42)]),
 }
-resultats, fitted = [], {}
+def metriques(nom, p):
+    """Mêmes métriques qu'en local : échelle log (RMSE, MAE, R²) et en DH (MAE, MAPE médiane)."""
+    p = p.selectExpr("label", "prediction", "PPV", "expm1(prediction) AS ppv_predit")
+    dh = p.selectExpr("AVG(ABS(ppv_predit - PPV)) AS mae_dh",
+                      "percentile_approx(ABS(ppv_predit - PPV) / PPV, 0.5) * 100 AS mape",
+                      "AVG(CASE WHEN ABS(ppv_predit - PPV) / PPV <= 0.2 THEN 1.0 ELSE 0.0 END) * 100 AS p20").first()
+    return {"modele": nom, "rmse_log": round(ev.evaluate(p, {ev.metricName: "rmse"}), 4),
+            "mae_log": round(ev.evaluate(p, {ev.metricName: "mae"}), 4),
+            "r2_log": round(ev.evaluate(p, {ev.metricName: "r2"}), 4), "mae_dh": round(float(dh.mae_dh), 1),
+            "mape_mediane_pct": round(float(dh.mape), 1), "part_erreur_moins_20pct": round(float(dh.p20), 1)}
+
+print("train =", train.count(), "| test =", test.count())
+resultats = []
 for nom, pipe in modeles.items():
-    m = pipe.fit(train); p = m.transform(test); fitted[nom] = m
-    resultats.append((nom, ev.evaluate(p, {ev.metricName: "rmse"}), ev.evaluate(p, {ev.metricName: "mae"}),
-                      ev.evaluate(p, {ev.metricName: "r2"})))
-display(spark.createDataFrame(resultats, ["modele", "rmse_log", "mae_log", "r2_log"]))
+    resultats.append(metriques(nom, pipe.fit(train).transform(test)))
+    print(resultats[-1])
+display(spark.createDataFrame(resultats))
 
 # COMMAND ----------
 
-# Validation croisée 3 folds sur le GBT
-gbt = GBTRegressor(labelCol="label", seed=42)
-grid = ParamGridBuilder().addGrid(gbt.maxDepth, [5, 7]).addGrid(gbt.maxIter, [100, 200]).build()
+# Validation croisée 3 folds sur le GBT (même grille qu'en local, qui inclut la configuration par défaut)
+gbt = GBTRegressor(labelCol="label", subsamplingRate=0.8, seed=42)
+grid = (ParamGridBuilder().addGrid(gbt.maxDepth, [4, 6]).addGrid(gbt.stepSize, [0.05, 0.1])
+        .addGrid(gbt.maxIter, [150]).build())
 cv = CrossValidator(estimator=Pipeline(stages=stages() + [gbt]), estimatorParamMaps=grid,
                     evaluator=RegressionEvaluator(labelCol="label"), numFolds=3, seed=42, parallelism=4)
 cv_model = cv.fit(train)
 pred = cv_model.bestModel.transform(test).selectExpr("*", "expm1(prediction) AS ppv_predit")
-print("RMSE log :", ev.evaluate(pred), "| R² log :", ev.evaluate(pred, {ev.metricName: "r2"}))
-pred.createOrReplaceTempView("pred")
-display(spark.sql("""SELECT AVG(ABS(ppv_predit - PPV)) mae_dh,
-                            percentile_approx(ABS(ppv_predit - PPV) / PPV, 0.5) * 100 mape_mediane_pct FROM pred"""))
+best = cv_model.bestModel.stages[-1]
+best_params = {"maxDepth": best.getOrDefault("maxDepth"), "stepSize": best.getOrDefault("stepSize"),
+               "maxIter": best.getOrDefault("maxIter")}
+resultats.append(dict(metriques("GBT (CV 3 folds)", pred), params=str(best_params)))
+print("CV ->", best_params, resultats[-1])
+print("RMSE moyen CV par combinaison :", [round(x, 4) for x in cv_model.avgMetrics])
+
+# Table Delta des métriques (comparaison avec les métriques locales)
+spark.createDataFrame([{**r, "params": r.get("params", "")} for r in resultats]) \
+    .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("gold_model_metrics")
+display(spark.table("gold_model_metrics"))
 
 # COMMAND ----------
 
@@ -315,16 +345,36 @@ display(pred.select("NOM", "forme_groupe", "PPV", "ppv_predit"))
 # COMMAND ----------
 
 # Sauvegarde : table Delta des prédictions + modèle dans le Volume
-pred.select("CODE", "NOM", "DCI1", "forme_groupe", "PPV", "ppv_predit").write.mode("overwrite") \
+pred.select("CODE", "NOM", "DCI1", "FORME", "forme_groupe", "PPV", "ppv_predit").write.mode("overwrite") \
+    .option("overwriteSchema", "true") \
     .saveAsTable("gold_predictions_test")
 cv_model.bestModel.write().overwrite().save(f"{BASE}/models/best_model")
 
 # COMMAND ----------
 
-# MAGIC %md ## 6. Anomalies de prix (PPV réel ≥ 2 × prix attendu)
+# MAGIC %md ## 6. Anomalies de prix (PPV réel ≥ 3 × prix attendu et surcoût ≥ 100 DH, mêmes seuils qu'en local)
 
 # COMMAND ----------
 
 # MAGIC %sql
 # MAGIC SELECT NOM, DCI1, FORME, PPV, ROUND(ppv_predit, 2) ppv_predit, ROUND(PPV / ppv_predit, 2) ratio
-# MAGIC FROM gold_predictions_test WHERE PPV >= 2 * ppv_predit AND PPV - ppv_predit >= 50 ORDER BY PPV - ppv_predit DESC
+# MAGIC FROM gold_predictions_test WHERE PPV >= 3 * ppv_predit AND PPV - ppv_predit >= 100 ORDER BY PPV - ppv_predit DESC
+
+# COMMAND ----------
+
+# MAGIC %md ## 7. Résumé de l'exécution (renvoyé à la CLI par `dbutils.notebook.exit`)
+
+# COMMAND ----------
+
+import json
+resume = {
+    "bronze_lignes": spark.table("bronze_medicaments").count(),
+    "silver_produits": spark.table("silver_medicaments").count(),
+    "hospitaliers": spark.table("gold_produits_hospitaliers").count(),
+    "tables_delta": sorted(r.tableName for r in spark.sql("SHOW TABLES").collect() if not r.isTemporary),
+    "anomalies_test": spark.sql("""SELECT COUNT(*) n FROM gold_predictions_test
+                                   WHERE PPV >= 3 * ppv_predit AND PPV - ppv_predit >= 100""").first().n,
+    "metriques": resultats,
+}
+print(json.dumps(resume, ensure_ascii=False, indent=1, default=float))   # Decimal -> float
+dbutils.notebook.exit(json.dumps(resume, ensure_ascii=False, default=float))
