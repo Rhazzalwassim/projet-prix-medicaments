@@ -1,0 +1,54 @@
+[
+ {
+  "modele": "LinearRegression",
+  "rmse_log": 0.7712,
+  "mae_log": 0.5654,
+  "r2_log": 0.6153,
+  "mae_dh": 159.8953,
+  "mape_mediane_pct": 43.048,
+  "part_erreur_moins_20pct": 25.7202,
+  "r2_dh_approx": 0.2372,
+  "duree_s": 7.4,
+  "retenu": false,
+  "params": ""
+ },
+ {
+  "modele": "RandomForest",
+  "rmse_log": 0.7773,
+  "mae_log": 0.5827,
+  "r2_log": 0.6091,
+  "mae_dh": 160.5206,
+  "mape_mediane_pct": 43.0453,
+  "part_erreur_moins_20pct": 24.177,
+  "r2_dh_approx": 0.4108,
+  "duree_s": 51.8,
+  "retenu": false,
+  "params": ""
+ },
+ {
+  "modele": "GBT",
+  "rmse_log": 0.7092,
+  "mae_log": 0.4998,
+  "r2_log": 0.6746,
+  "mae_dh": 153.0936,
+  "mape_mediane_pct": 36.1879,
+  "part_erreur_moins_20pct": 29.8354,
+  "r2_dh_approx": 0.4576,
+  "duree_s": 73.5,
+  "retenu": false,
+  "params": ""
+ },
+ {
+  "modele": "GBT (CV 3 folds)",
+  "rmse_log": 0.7293,
+  "mae_log": 0.5455,
+  "r2_log": 0.6559,
+  "mae_dh": 157.0398,
+  "mape_mediane_pct": 39.897,
+  "part_erreur_moins_20pct": 22.6337,
+  "r2_dh_approx": 0.3664,
+  "duree_s": 285.6,
+  "params": "{\"maxDepth\": 4, \"stepSize\": 0.1, \"maxIter\": 150}",
+  "retenu": true
+ }
+]

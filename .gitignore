@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+data/stream_input/
+data/bronze/
+data/checkpoints/
+data/stream_status.json
+spark-warehouse/
+metastore_db/
+derby.log
