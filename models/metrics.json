@@ -8,7 +8,7 @@
   "mape_mediane_pct": 43.048,
   "part_erreur_moins_20pct": 25.7202,
   "r2_dh_approx": 0.2372,
-  "duree_s": 6.9,
+  "duree_s": 7.2,
   "retenu": false,
   "params": ""
  },
@@ -21,7 +21,7 @@
   "mape_mediane_pct": 43.0453,
   "part_erreur_moins_20pct": 24.177,
   "r2_dh_approx": 0.4108,
-  "duree_s": 52.7,
+  "duree_s": 54.6,
   "retenu": false,
   "params": ""
  },
@@ -34,7 +34,7 @@
   "mape_mediane_pct": 36.1879,
   "part_erreur_moins_20pct": 29.8354,
   "r2_dh_approx": 0.4576,
-  "duree_s": 78.1,
+  "duree_s": 80.0,
   "retenu": false,
   "params": ""
  },
@@ -47,7 +47,7 @@
   "mape_mediane_pct": 39.897,
   "part_erreur_moins_20pct": 22.6337,
   "r2_dh_approx": 0.3664,
-  "duree_s": 294.9,
+  "duree_s": 309.6,
   "params": "{\"maxDepth\": 4, \"stepSize\": 0.1, \"maxIter\": 150}",
   "retenu": true
  }

@@ -15,16 +15,15 @@ set PATH=%HADOOP_HOME%\bin;%PATH%
 REM Interpreteur : .venv du projet (ou VENV_PY si defini)
 if defined VENV_PY (set PY=%VENV_PY%) else (set PY=.venv\Scripts\python.exe)
 if not exist "%PY%" (
+    where python > nul 2>&1 || (echo [run_all] ERREUR : Python introuvable. Installez Python 3.11 puis relancez. & goto :erreur)
     echo [run_all] Creation du venv .venv ...
     python -m venv .venv || goto :erreur
     set PY=.venv\Scripts\python.exe
     .venv\Scripts\python.exe -m pip install --upgrade pip
     .venv\Scripts\python.exe -m pip install -r requirements.txt || goto :erreur
 )
-if not exist "%HADOOP_HOME%\bin\winutils.exe" (
-    echo [run_all] ERREUR : winutils.exe introuvable dans %HADOOP_HOME%\bin. Voir README.
-    goto :erreur
-)
+REM Verification des prerequis (Python 3.10+, Java 17, winutils) : arret avec un message clair sinon
+"%PY%" scripts\check_env.py || goto :erreur
 
 echo.
 echo === 1/5 Collecte (data.gov.ma) ===

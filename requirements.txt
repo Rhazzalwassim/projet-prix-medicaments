@@ -1,15 +1,20 @@
-pyspark==3.5.*
-pandas>=2.0,<3
-openpyxl>=3.1
-pyarrow>=14
-numpy<2.1
-fastapi>=0.110
-uvicorn>=0.29
-streamlit>=1.35
-plotly>=5.20
-requests>=2.31
-jupyter
-nbconvert
-ipykernel
-matplotlib
-charset_normalizer
+# Versions fixées : celles avec lesquelles le pipeline a été exécuté et validé (Python 3.11, Java 17, Windows)
+# Traitements et ML
+pyspark==3.5.10
+pandas==2.3.3
+openpyxl==3.1.5
+pyarrow==26.0.1
+numpy==2.0.2
+# Application (API Spark + interface)
+fastapi==0.168.1
+uvicorn==0.58.0
+streamlit==1.68.0
+plotly==7.2.0
+requests==2.34.2
+charset-normalizer==3.5.3
+# Notebook et graphiques
+jupyter==1.1.1
+nbconvert==7.18.0
+nbformat==5.11.1
+ipykernel==7.4.0
+matplotlib==3.11.2

@@ -101,3 +101,10 @@ Légende : ✅ exécuté et vérifié · ⚠️ écrit mais non exécuté · [ ]
   - [x] Section 7 du rapport remplie (databricks/fill_rapport_databricks.py), rapport PDF (20 pages) et slide 15 régénérés.
 - [x] Notebook local réexécuté avec le noyau prix-medicaments : 14 cellules, 0 erreur, aucun chemin absolu dans les sorties.
 - [x] Commit + push sur `origin main`.
+
+## 8. Corrections après relecture de l'énoncé (17/12/2026)
+- [x] Notebook : une cellule « Ce que fait cette cellule » avant chaque bloc de code, des commentaires ligne par ligne et l'affichage des requêtes Spark SQL du pipeline. Réexécuté : 15 cellules de code, 0 erreur, métriques identiques (GBT CV, R² log 0,6559).
+- [x] scripts/check_env.py, appelé en premier par un_all.bat : vérifie Python 3.10+, Java 17 et winutils, et s'arrête avec un message clair s'il manque quelque chose (cas OK et cas d'échec testés).
+- [x] equirements.txt : toutes les versions sont fixées (celles du venv validé).
+- [x] Nombre de DCI harmonisé : 1 134 dans le fichier brut (slide 3), 1 094 parmi les produits à prix public (rapport).
+- [x] Rapport PDF, présentation et PDF de la présentation régénérés ; état du flux (stream_status.json) régénéré pour la page 2.

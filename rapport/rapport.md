@@ -301,7 +301,7 @@ croisée retient ici une profondeur de 6, contre 4 en local.
   d'un marché libre. Le modèle approxime cette logique sans en connaître les entrées.
 - **Pas de volumes ni de coûts** : sans données de ventes, on ne peut pas chiffrer l'économie réelle pour la CNOPS,
   seulement l'économie par boîte.
-- **Forte cardinalité de la DCI** : 1 094 DCI, dont 25 % des produits classés dans `AUTRE`. Les molécules rares
+- **Forte cardinalité de la DCI** : 1 094 DCI parmi les produits à prix public (1 134 dans le fichier brut), dont 25 % des produits classés dans `AUTRE`. Les molécules rares
   sont mal prédites, et ce sont aussi les plus chères.
 - **Dosage hétérogène** : unités en UI, %, MUI… non convertibles en mg, et associations réduites à leur premier
   composant.

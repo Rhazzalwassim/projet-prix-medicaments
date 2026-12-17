@@ -215,7 +215,7 @@ s = base(3, "Données : référentiel CNOPS 2014", OMAR,
          "une fuite de données potentielle dont Wassim reparlera.")
 kpi(s, Inches(0.6), Inches(1.55), "5 917", "produits")
 kpi(s, Inches(3.15), Inches(1.55), "12", "colonnes")
-kpi(s, Inches(5.7), Inches(1.55), "1 134", "DCI distinctes")
+kpi(s, Inches(5.7), Inches(1.55), "1 134", "DCI (fichier brut)")
 kpi(s, Inches(8.25), Inches(1.55), "5 → 38 480", "PPV en DH (min → max)")
 bullets(s, Inches(0.6), Inches(3.3), Inches(7.4), Inches(3.4),
         ["Collecte :| API CKAN de data.gov.ma (xlsx → CSV UTF-8)",
